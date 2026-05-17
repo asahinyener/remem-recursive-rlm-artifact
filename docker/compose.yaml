@@ -1,0 +1,11 @@
+services:
+  artifact:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file:
+      - ../.env
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    command: bash scripts/timelinekgqa/run_cached_trace.sh
