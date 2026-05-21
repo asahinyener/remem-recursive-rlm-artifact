@@ -1,0 +1,2216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Row 3 Temporal Graph</title>
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f4f6f8;
+    }
+    .shell {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+    }
+    aside {
+      background: #ffffff;
+      border-right: 1px solid #ccd5e1;
+      padding: 22px 22px 18px;
+      overflow: auto;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+    .sub {
+      color: #5f6b7a;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 18px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      border: 1px solid #d7dee8;
+      border-radius: 8px;
+      padding: 12px;
+      background: #fbfcfe;
+    }
+    .stat strong {
+      display: block;
+      font-size: 24px;
+      line-height: 1;
+    }
+    .stat span {
+      color: #657181;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      font-weight: 750;
+    }
+    .legend {
+      display: grid;
+      gap: 9px;
+      margin: 12px 0 20px;
+    }
+    .legend-row {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 9px;
+      align-items: center;
+      color: #4e5968;
+      font-size: 14px;
+    }
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #2f6fbb;
+    }
+    .box {
+      width: 16px;
+      height: 12px;
+      border-radius: 3px;
+      background: #7b8794;
+    }
+    .box.fact { background: #8b95a1; }
+    .box.verbatim { background: #b7c0cb; }
+    .box.overlap { background: #18805a; }
+    .controls {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    button, input {
+      font: inherit;
+    }
+    button {
+      border: 1px solid #c8d2df;
+      background: #f8fafc;
+      border-radius: 7px;
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    button:hover { background: #eef4fb; }
+    input {
+      width: 100%;
+      border: 1px solid #c8d2df;
+      border-radius: 7px;
+      padding: 10px 11px;
+    }
+    .details {
+      border-top: 1px solid #e0e6ee;
+      padding-top: 16px;
+    }
+    .details h2 {
+      font-size: 16px;
+      margin: 0 0 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #f8fafc;
+      border: 1px solid #dbe3ed;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      max-height: 280px;
+      overflow: auto;
+    }
+    #network {
+      width: 100%;
+      height: 100vh;
+      background: #fbfcfd;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <aside>
+      <h1>Temporal Graph: ToT Row 3</h1>
+      <div class="sub">
+        Interactive visualization of the graph built by ReMem. Drag nodes, zoom, search labels, or focus the overlap
+        evidence used by the RLM branch/aggregate trace.
+      </div>
+      <div class="stats">
+        <div class="stat"><strong>58</strong><span>nodes</span></div>
+        <div class="stat"><strong>75</strong><span>edges</span></div>
+        <div class="stat"><strong>25</strong><span>facts</span></div>
+        <div class="stat"><strong>8</strong><span>entities</span></div>
+      </div>
+      <div class="legend">
+        <div class="legend-row"><span class="dot"></span><span>Entity node</span></div>
+        <div class="legend-row"><span class="box fact"></span><span>Temporal fact node</span></div>
+        <div class="legend-row"><span class="box verbatim"></span><span>Verbatim source node</span></div>
+        <div class="legend-row"><span class="box overlap"></span><span>Highlighted overlap evidence</span></div>
+      </div>
+      <div class="controls">
+        <input id="search" placeholder="Search node label/content, e.g. E22 or 1907">
+        <button id="fit">Fit graph</button>
+        <button id="focusOverlap">Focus overlap evidence</button>
+        <button id="togglePhysics">Toggle physics</button>
+      </div>
+      <div class="details">
+        <h2>Selection</h2>
+        <pre id="selection">Click a node or edge to inspect it.</pre>
+      </div>
+    </aside>
+    <section id="network"></section>
+  </main>
+
+  <script>
+    const graphData = {
+  "nodes": [
+    {
+      "id": 0,
+      "label": "E24",
+      "title": "entity-21da616d26aa7317bce583db404cefb0\n\nE24",
+      "group": "entity",
+      "content": "E24",
+      "name": "entity-21da616d26aa7317bce583db404cefb0",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 1,
+      "label": "E22",
+      "title": "entity-06526699238580ce11f2b45e8bf55ac3\n\nE22",
+      "group": "entity",
+      "content": "E22",
+      "name": "entity-06526699238580ce11f2b45e8bf55ac3",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 2,
+      "label": "E11",
+      "title": "entity-e6a6a63057a146f86c6d0f94142f9f49\n\nE11",
+      "group": "entity",
+      "content": "E11",
+      "name": "entity-e6a6a63057a146f86c6d0f94142f9f49",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 3,
+      "label": "E33",
+      "title": "entity-43119835da4fc8ef2eaf3337536e78d4\n\nE33",
+      "group": "entity",
+      "content": "E33",
+      "name": "entity-43119835da4fc8ef2eaf3337536e78d4",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 4,
+      "label": "E42",
+      "title": "entity-e20d9436343d74b1a84dc29eeb7859ef\n\nE42",
+      "group": "entity",
+      "content": "E42",
+      "name": "entity-e20d9436343d74b1a84dc29eeb7859ef",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 5,
+      "label": "E59",
+      "title": "entity-6c5966076eff3b9264714e4f46ed03f7\n\nE59",
+      "group": "entity",
+      "content": "E59",
+      "name": "entity-6c5966076eff3b9264714e4f46ed03f7",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 6,
+      "label": "E69",
+      "title": "entity-72f01fc8d03cf33ed9e603c436731890\n\nE69",
+      "group": "entity",
+      "content": "E69",
+      "name": "entity-72f01fc8d03cf33ed9e603c436731890",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 7,
+      "label": "E92",
+      "title": "entity-c959d22682bd9b30ce65e866a64742c6\n\nE92",
+      "group": "entity",
+      "content": "E92",
+      "name": "entity-c959d22682bd9b30ce65e866a64742c6",
+      "shape": "dot",
+      "value": 18,
+      "font": {
+        "size": 20,
+        "multi": true
+      }
+    },
+    {
+      "id": 8,
+      "label": "E22\\nwas the R17 of\\nE24\\n1904 -> 1905",
+      "title": "facts-87a6e7e11587fad94ee3e14053d503c1\n\n(E22, was the R17 of, E24), {&quot;start_time&quot;: &quot;1904&quot;, &quot;end_time&quot;: &quot;1905&quot;}",
+      "group": "fact",
+      "content": "(E22, was the R17 of, E24), {\"start_time\": \"1904\", \"end_time\": \"1905\"}",
+      "name": "facts-87a6e7e11587fad94ee3e14053d503c1",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 9,
+      "label": "E11\\nwas the R17 of\\nE33\\n1904 -> 1907",
+      "title": "facts-c3d05a7da46014f8ba6eff3928810049\n\n(E11, was the R17 of, E33), {&quot;start_time&quot;: &quot;1904&quot;, &quot;end_time&quot;: &quot;1907&quot;}",
+      "group": "fact",
+      "content": "(E11, was the R17 of, E33), {\"start_time\": \"1904\", \"end_time\": \"1907\"}",
+      "name": "facts-c3d05a7da46014f8ba6eff3928810049",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 10,
+      "label": "E42\\nwas the R17 of\\nE22\\n1904 -> 1905",
+      "title": "facts-a9a6b2371fdd353b1a84491bb0f79ed7\n\n(E42, was the R17 of, E22), {&quot;start_time&quot;: &quot;1904&quot;, &quot;end_time&quot;: &quot;1905&quot;}",
+      "group": "fact",
+      "content": "(E42, was the R17 of, E22), {\"start_time\": \"1904\", \"end_time\": \"1905\"}",
+      "name": "facts-a9a6b2371fdd353b1a84491bb0f79ed7",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 11,
+      "label": "E11\\nwas the R17 of\\nE59\\n1905 -> 1910",
+      "title": "facts-b7d8ca5d7f00a903bb4c70d478378ff0\n\n(E11, was the R17 of, E59), {&quot;start_time&quot;: &quot;1905&quot;, &quot;end_time&quot;: &quot;1910&quot;}",
+      "group": "fact",
+      "content": "(E11, was the R17 of, E59), {\"start_time\": \"1905\", \"end_time\": \"1910\"}",
+      "name": "facts-b7d8ca5d7f00a903bb4c70d478378ff0",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 12,
+      "label": "E33\\nwas the R17 of\\nE69\\n1906 -> 1914",
+      "title": "facts-ea99017eae476d669db220fc2c32ec51\n\n(E33, was the R17 of, E69), {&quot;start_time&quot;: &quot;1906&quot;, &quot;end_time&quot;: &quot;1914&quot;}",
+      "group": "fact",
+      "content": "(E33, was the R17 of, E69), {\"start_time\": \"1906\", \"end_time\": \"1914\"}",
+      "name": "facts-ea99017eae476d669db220fc2c32ec51",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 13,
+      "label": "E22\\nwas the R17 of\\nE92\\n1906 -> 1914",
+      "title": "facts-e46a8f8105161d9110ad009a2940ad41\n\n(E22, was the R17 of, E92), {&quot;start_time&quot;: &quot;1906&quot;, &quot;end_time&quot;: &quot;1914&quot;}",
+      "group": "fact",
+      "content": "(E22, was the R17 of, E92), {\"start_time\": \"1906\", \"end_time\": \"1914\"}",
+      "name": "facts-e46a8f8105161d9110ad009a2940ad41",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 14,
+      "label": "E22\\nwas the R17 of\\nE24\\n1906 -> 1910",
+      "title": "facts-e98fcdeea734c2a85efa3eae64298b3a\n\n(E22, was the R17 of, E24), {&quot;start_time&quot;: &quot;1906&quot;, &quot;end_time&quot;: &quot;1910&quot;}",
+      "group": "overlap",
+      "content": "(E22, was the R17 of, E24), {\"start_time\": \"1906\", \"end_time\": \"1910\"}",
+      "name": "facts-e98fcdeea734c2a85efa3eae64298b3a",
+      "shape": "box",
+      "value": 24,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 15,
+      "label": "E11\\nwas R17 of\\nE42\\n1906 -> 1908",
+      "title": "facts-997549bd598d89cdfe147ba816b7b9dd\n\n(E11, was R17 of, E42), {&quot;start_time&quot;: &quot;1906&quot;, &quot;end_time&quot;: &quot;1908&quot;}",
+      "group": "fact",
+      "content": "(E11, was R17 of, E42), {\"start_time\": \"1906\", \"end_time\": \"1908\"}",
+      "name": "facts-997549bd598d89cdfe147ba816b7b9dd",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 16,
+      "label": "E24\\nwas the R17 of\\nE22\\n1907 -> 1910",
+      "title": "facts-03dc8d96222bdd3d95a45068722001db\n\n(E24, was the R17 of, E22), {&quot;start_time&quot;: &quot;1907&quot;, &quot;end_time&quot;: &quot;1910&quot;}",
+      "group": "overlap",
+      "content": "(E24, was the R17 of, E22), {\"start_time\": \"1907\", \"end_time\": \"1910\"}",
+      "name": "facts-03dc8d96222bdd3d95a45068722001db",
+      "shape": "box",
+      "value": 24,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 17,
+      "label": "E22\\nwas the R17 of\\nE11\\n1910 -> 1913",
+      "title": "facts-ca1c7d1b418b95d8638f27ef9747aa54\n\n(E22, was the R17 of, E11), {&quot;start_time&quot;: &quot;1910&quot;, &quot;end_time&quot;: &quot;1913&quot;}",
+      "group": "fact",
+      "content": "(E22, was the R17 of, E11), {\"start_time\": \"1910\", \"end_time\": \"1913\"}",
+      "name": "facts-ca1c7d1b418b95d8638f27ef9747aa54",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 18,
+      "label": "E33\\nwas the R17 of\\nE42\\n1910 -> 1919",
+      "title": "facts-a51ce415a95fa060f0e724b0097b2391\n\n(E33, was the R17 of, E42), {&quot;start_time&quot;: &quot;1910&quot;, &quot;end_time&quot;: &quot;1919&quot;}",
+      "group": "fact",
+      "content": "(E33, was the R17 of, E42), {\"start_time\": \"1910\", \"end_time\": \"1919\"}",
+      "name": "facts-a51ce415a95fa060f0e724b0097b2391",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 19,
+      "label": "E59\\nwas the R17 of\\nE33\\n1910 -> 1918",
+      "title": "facts-96ee35b75b4fee3174b0d54b95abf823\n\n(E59, was the R17 of, E33), {&quot;start_time&quot;: &quot;1910&quot;, &quot;end_time&quot;: &quot;1918&quot;}",
+      "group": "fact",
+      "content": "(E59, was the R17 of, E33), {\"start_time\": \"1910\", \"end_time\": \"1918\"}",
+      "name": "facts-96ee35b75b4fee3174b0d54b95abf823",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 20,
+      "label": "E33\\nwas the R17 of\\nE59\\n1911 -> 1913",
+      "title": "facts-a25fc903c7c821da2e3a0fada2616776\n\n(E33, was the R17 of, E59), {&quot;start_time&quot;: &quot;1911&quot;, &quot;end_time&quot;: &quot;1913&quot;}",
+      "group": "fact",
+      "content": "(E33, was the R17 of, E59), {\"start_time\": \"1911\", \"end_time\": \"1913\"}",
+      "name": "facts-a25fc903c7c821da2e3a0fada2616776",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 21,
+      "label": "E22\\nwas R17 of\\nE24\\n1911 -> 1913",
+      "title": "facts-51b71e07423e0c18aa3257ac5149bd6d\n\n(E22, was R17 of, E24), {&quot;start_time&quot;: &quot;1911&quot;, &quot;end_time&quot;: &quot;1913&quot;}",
+      "group": "fact",
+      "content": "(E22, was R17 of, E24), {\"start_time\": \"1911\", \"end_time\": \"1913\"}",
+      "name": "facts-51b71e07423e0c18aa3257ac5149bd6d",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 22,
+      "label": "E69\\nwas the R17 of\\nE59\\n1914 -> 1924",
+      "title": "facts-6928bf08333be13c113d5a4f1866891e\n\n(E69, was the R17 of, E59), {&quot;start_time&quot;: &quot;1914&quot;, &quot;end_time&quot;: &quot;1924&quot;}",
+      "group": "fact",
+      "content": "(E69, was the R17 of, E59), {\"start_time\": \"1914\", \"end_time\": \"1924\"}",
+      "name": "facts-6928bf08333be13c113d5a4f1866891e",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 23,
+      "label": "E42\\nwas the R17 of\\nE92\\n1915 -> 1917",
+      "title": "facts-17b359de8772aeb151b24afc703e1759\n\n(E42, was the R17 of, E92), {&quot;start_time&quot;: &quot;1915&quot;, &quot;end_time&quot;: &quot;1917&quot;}",
+      "group": "fact",
+      "content": "(E42, was the R17 of, E92), {\"start_time\": \"1915\", \"end_time\": \"1917\"}",
+      "name": "facts-17b359de8772aeb151b24afc703e1759",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 24,
+      "label": "E11\\nwas the R17 of\\nE24\\n1916 -> 1923",
+      "title": "facts-5ccd122911ba8cecdf238a7527f6ee0e\n\n(E11, was the R17 of, E24), {&quot;start_time&quot;: &quot;1916&quot;, &quot;end_time&quot;: &quot;1923&quot;}",
+      "group": "fact",
+      "content": "(E11, was the R17 of, E24), {\"start_time\": \"1916\", \"end_time\": \"1923\"}",
+      "name": "facts-5ccd122911ba8cecdf238a7527f6ee0e",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 25,
+      "label": "E33\\nwas the R17 of\\nE22\\n1916 -> 1921",
+      "title": "facts-2677da23b6218357d7fa1fa3d040ff6a\n\n(E33, was the R17 of, E22), {&quot;start_time&quot;: &quot;1916&quot;, &quot;end_time&quot;: &quot;1921&quot;}",
+      "group": "fact",
+      "content": "(E33, was the R17 of, E22), {\"start_time\": \"1916\", \"end_time\": \"1921\"}",
+      "name": "facts-2677da23b6218357d7fa1fa3d040ff6a",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 26,
+      "label": "E42\\nwas the R17 of\\nE11\\n1917 -> 1924",
+      "title": "facts-a8a2e0c7e885dfe0de12551ee1653b56\n\n(E42, was the R17 of, E11), {&quot;start_time&quot;: &quot;1917&quot;, &quot;end_time&quot;: &quot;1924&quot;}",
+      "group": "fact",
+      "content": "(E42, was the R17 of, E11), {\"start_time\": \"1917\", \"end_time\": \"1924\"}",
+      "name": "facts-a8a2e0c7e885dfe0de12551ee1653b56",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 27,
+      "label": "E24\\nwas the R17 of\\nE92\\n1918 -> 1920",
+      "title": "facts-c566e0a4529fbd5962f04bffee1af831\n\n(E24, was the R17 of, E92), {&quot;start_time&quot;: &quot;1918&quot;, &quot;end_time&quot;: &quot;1920&quot;}",
+      "group": "fact",
+      "content": "(E24, was the R17 of, E92), {\"start_time\": \"1918\", \"end_time\": \"1920\"}",
+      "name": "facts-c566e0a4529fbd5962f04bffee1af831",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 28,
+      "label": "E24\\nwas the R17 of\\nE33\\n1920 -> 1924",
+      "title": "facts-68fb88bb3c354607ed80e2f45f9ec6a8\n\n(E24, was the R17 of, E33), {&quot;start_time&quot;: &quot;1920&quot;, &quot;end_time&quot;: &quot;1924&quot;}",
+      "group": "fact",
+      "content": "(E24, was the R17 of, E33), {\"start_time\": \"1920\", \"end_time\": \"1924\"}",
+      "name": "facts-68fb88bb3c354607ed80e2f45f9ec6a8",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 29,
+      "label": "E11\\nwas the R17 of\\nE92\\n1922 -> 1930",
+      "title": "facts-c0df2ed85dca842296a805352d32c9d8\n\n(E11, was the R17 of, E92), {&quot;start_time&quot;: &quot;1922&quot;, &quot;end_time&quot;: &quot;1930&quot;}",
+      "group": "fact",
+      "content": "(E11, was the R17 of, E92), {\"start_time\": \"1922\", \"end_time\": \"1930\"}",
+      "name": "facts-c0df2ed85dca842296a805352d32c9d8",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 30,
+      "label": "E11\\nwas the R17 of\\nE42\\n1924 -> 1934",
+      "title": "facts-2a142e34b3feb28c28d4287b841e065e\n\n(E11, was the R17 of, E42), {&quot;start_time&quot;: &quot;1924&quot;, &quot;end_time&quot;: &quot;1934&quot;}",
+      "group": "fact",
+      "content": "(E11, was the R17 of, E42), {\"start_time\": \"1924\", \"end_time\": \"1934\"}",
+      "name": "facts-2a142e34b3feb28c28d4287b841e065e",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 31,
+      "label": "E22\\nwas the R17 of\\nE59\\n1925 -> 1934",
+      "title": "facts-a69c1f873cc9663b6c71a598f2ece10a\n\n(E22, was the R17 of, E59), {&quot;start_time&quot;: &quot;1925&quot;, &quot;end_time&quot;: &quot;1934&quot;}",
+      "group": "fact",
+      "content": "(E22, was the R17 of, E59), {\"start_time\": \"1925\", \"end_time\": \"1934\"}",
+      "name": "facts-a69c1f873cc9663b6c71a598f2ece10a",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 32,
+      "label": "E22\\nwas the R17 of\\nE24\\n1928 -> 1932",
+      "title": "facts-0cd2f5fb4cfbfbf0d46e7315f4aa45e0\n\n(E22, was the R17 of, E24), {&quot;start_time&quot;: &quot;1928&quot;, &quot;end_time&quot;: &quot;1932&quot;}",
+      "group": "fact",
+      "content": "(E22, was the R17 of, E24), {\"start_time\": \"1928\", \"end_time\": \"1932\"}",
+      "name": "facts-0cd2f5fb4cfbfbf0d46e7315f4aa45e0",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 33,
+      "label": "E22 was the R17 of E24 f...",
+      "title": "verbatim-1ce32ad0b3dd8cb910af73486e76a1be\n\nE22 was the R17 of E24 from 1904 to 1905.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E24 from 1904 to 1905.",
+      "name": "verbatim-1ce32ad0b3dd8cb910af73486e76a1be",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 34,
+      "label": "E11 was the R17 of E33 f...",
+      "title": "verbatim-99772d5a101ee8d920385b83e407d99c\n\nE11 was the R17 of E33 from 1904 to 1907.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E33 from 1904 to 1907.",
+      "name": "verbatim-99772d5a101ee8d920385b83e407d99c",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 35,
+      "label": "E42 was the R17 of E22 f...",
+      "title": "verbatim-f94e007909a3d8bc8131bfba145b1ba5\n\nE42 was the R17 of E22 from 1904 to 1905.",
+      "group": "verbatim",
+      "content": "E42 was the R17 of E22 from 1904 to 1905.",
+      "name": "verbatim-f94e007909a3d8bc8131bfba145b1ba5",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 36,
+      "label": "E11 was the R17 of E59 f...",
+      "title": "verbatim-44b9f193559cd68d92c923a1ac8e0487\n\nE11 was the R17 of E59 from 1905 to 1910.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E59 from 1905 to 1910.",
+      "name": "verbatim-44b9f193559cd68d92c923a1ac8e0487",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 37,
+      "label": "E33 was the R17 of E69 f...",
+      "title": "verbatim-2af8193476aa5045cf093e8107047d6f\n\nE33 was the R17 of E69 from 1906 to 1914.",
+      "group": "verbatim",
+      "content": "E33 was the R17 of E69 from 1906 to 1914.",
+      "name": "verbatim-2af8193476aa5045cf093e8107047d6f",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 38,
+      "label": "E22 was the R17 of E92 f...",
+      "title": "verbatim-695017cffebdc237be21d6e2129ca097\n\nE22 was the R17 of E92 from 1906 to 1914.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E92 from 1906 to 1914.",
+      "name": "verbatim-695017cffebdc237be21d6e2129ca097",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 39,
+      "label": "E22 was the R17 of E24 f...",
+      "title": "verbatim-0839ec6e99c5a8d55187539eab095d9f\n\nE22 was the R17 of E24 from 1906 to 1910.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E24 from 1906 to 1910.",
+      "name": "verbatim-0839ec6e99c5a8d55187539eab095d9f",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 40,
+      "label": "E11 was the R17 of E42 f...",
+      "title": "verbatim-d24f86386f8f7d37376e91b6aeba8ce7\n\nE11 was the R17 of E42 from 1906 to 1908.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E42 from 1906 to 1908.",
+      "name": "verbatim-d24f86386f8f7d37376e91b6aeba8ce7",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 41,
+      "label": "E24 was the R17 of E22 f...",
+      "title": "verbatim-3fdbe241ed5da67128b9614c13305dc1\n\nE24 was the R17 of E22 from 1907 to 1910.",
+      "group": "verbatim",
+      "content": "E24 was the R17 of E22 from 1907 to 1910.",
+      "name": "verbatim-3fdbe241ed5da67128b9614c13305dc1",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 42,
+      "label": "E22 was the R17 of E11 f...",
+      "title": "verbatim-7a7a7953b3f9e3118a2027f07a4ae0a4\n\nE22 was the R17 of E11 from 1910 to 1913.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E11 from 1910 to 1913.",
+      "name": "verbatim-7a7a7953b3f9e3118a2027f07a4ae0a4",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 43,
+      "label": "E33 was the R17 of E42 f...",
+      "title": "verbatim-7fd07412265e14817d6bcdad6d057a4e\n\nE33 was the R17 of E42 from 1910 to 1919.",
+      "group": "verbatim",
+      "content": "E33 was the R17 of E42 from 1910 to 1919.",
+      "name": "verbatim-7fd07412265e14817d6bcdad6d057a4e",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 44,
+      "label": "E59 was the R17 of E33 f...",
+      "title": "verbatim-e11b6e12971260abf764716c0e8913c0\n\nE59 was the R17 of E33 from 1910 to 1918.",
+      "group": "verbatim",
+      "content": "E59 was the R17 of E33 from 1910 to 1918.",
+      "name": "verbatim-e11b6e12971260abf764716c0e8913c0",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 45,
+      "label": "E33 was the R17 of E59 f...",
+      "title": "verbatim-cb50b5f44ab2bf0077ae9bde247f743c\n\nE33 was the R17 of E59 from 1911 to 1913.",
+      "group": "verbatim",
+      "content": "E33 was the R17 of E59 from 1911 to 1913.",
+      "name": "verbatim-cb50b5f44ab2bf0077ae9bde247f743c",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 46,
+      "label": "E22 was the R17 of E24 f...",
+      "title": "verbatim-66a65b536aec94d77a8851693b2861e1\n\nE22 was the R17 of E24 from 1911 to 1913.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E24 from 1911 to 1913.",
+      "name": "verbatim-66a65b536aec94d77a8851693b2861e1",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 47,
+      "label": "E69 was the R17 of E59 f...",
+      "title": "verbatim-28bb097e990e73e830c2fcb44e08a145\n\nE69 was the R17 of E59 from 1914 to 1924.",
+      "group": "verbatim",
+      "content": "E69 was the R17 of E59 from 1914 to 1924.",
+      "name": "verbatim-28bb097e990e73e830c2fcb44e08a145",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 48,
+      "label": "E42 was the R17 of E92 f...",
+      "title": "verbatim-89a70962366547374441538bc4fd66f4\n\nE42 was the R17 of E92 from 1915 to 1917.",
+      "group": "verbatim",
+      "content": "E42 was the R17 of E92 from 1915 to 1917.",
+      "name": "verbatim-89a70962366547374441538bc4fd66f4",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 49,
+      "label": "E11 was the R17 of E24 f...",
+      "title": "verbatim-f374bdedee1ac4b6ff9d95839a2da352\n\nE11 was the R17 of E24 from 1916 to 1923.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E24 from 1916 to 1923.",
+      "name": "verbatim-f374bdedee1ac4b6ff9d95839a2da352",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 50,
+      "label": "E33 was the R17 of E22 f...",
+      "title": "verbatim-8bcc799e9c35101b4e36ca116691aef9\n\nE33 was the R17 of E22 from 1916 to 1921.",
+      "group": "verbatim",
+      "content": "E33 was the R17 of E22 from 1916 to 1921.",
+      "name": "verbatim-8bcc799e9c35101b4e36ca116691aef9",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 51,
+      "label": "E42 was the R17 of E11 f...",
+      "title": "verbatim-84ba8b7256715fe884ef740310fbbec7\n\nE42 was the R17 of E11 from 1917 to 1924.",
+      "group": "verbatim",
+      "content": "E42 was the R17 of E11 from 1917 to 1924.",
+      "name": "verbatim-84ba8b7256715fe884ef740310fbbec7",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 52,
+      "label": "E24 was the R17 of E92 f...",
+      "title": "verbatim-75c99eac855164f17cb0a7a3d646c8e6\n\nE24 was the R17 of E92 from 1918 to 1920.",
+      "group": "verbatim",
+      "content": "E24 was the R17 of E92 from 1918 to 1920.",
+      "name": "verbatim-75c99eac855164f17cb0a7a3d646c8e6",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 53,
+      "label": "E24 was the R17 of E33 f...",
+      "title": "verbatim-25cced34fbf6d53f2ab19357ae816375\n\nE24 was the R17 of E33 from 1920 to 1924.",
+      "group": "verbatim",
+      "content": "E24 was the R17 of E33 from 1920 to 1924.",
+      "name": "verbatim-25cced34fbf6d53f2ab19357ae816375",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 54,
+      "label": "E11 was the R17 of E92 f...",
+      "title": "verbatim-60156067b94e13dc52f9c8c67ef6a9d1\n\nE11 was the R17 of E92 from 1922 to 1930.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E92 from 1922 to 1930.",
+      "name": "verbatim-60156067b94e13dc52f9c8c67ef6a9d1",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 55,
+      "label": "E11 was the R17 of E42 f...",
+      "title": "verbatim-f176f397d4a23979527b37a1bcda8176\n\nE11 was the R17 of E42 from 1924 to 1934.",
+      "group": "verbatim",
+      "content": "E11 was the R17 of E42 from 1924 to 1934.",
+      "name": "verbatim-f176f397d4a23979527b37a1bcda8176",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 56,
+      "label": "E22 was the R17 of E59 f...",
+      "title": "verbatim-4eb9784bb30a35de1b3ce89a341f9f98\n\nE22 was the R17 of E59 from 1925 to 1934.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E59 from 1925 to 1934.",
+      "name": "verbatim-4eb9784bb30a35de1b3ce89a341f9f98",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    },
+    {
+      "id": 57,
+      "label": "E22 was the R17 of E24 f...",
+      "title": "verbatim-f0ab02e17b204ff3dedec7816926c1f9\n\nE22 was the R17 of E24 from 1928 to 1932.",
+      "group": "verbatim",
+      "content": "E22 was the R17 of E24 from 1928 to 1932.",
+      "name": "verbatim-f0ab02e17b204ff3dedec7816926c1f9",
+      "shape": "box",
+      "value": 10,
+      "font": {
+        "size": 12,
+        "multi": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": 0,
+      "from": 8,
+      "to": 33,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 1,
+      "from": 1,
+      "to": 8,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1905",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 2,
+      "from": 0,
+      "to": 8,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1905",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 3,
+      "from": 9,
+      "to": 34,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 4,
+      "from": 2,
+      "to": 9,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1907",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 5,
+      "from": 3,
+      "to": 9,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1907",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 6,
+      "from": 10,
+      "to": 35,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 7,
+      "from": 4,
+      "to": 10,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1905",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 8,
+      "from": 1,
+      "to": 10,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1904, end_time=1905",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 9,
+      "from": 11,
+      "to": 36,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 10,
+      "from": 2,
+      "to": 11,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1905, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 11,
+      "from": 5,
+      "to": 11,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1905, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 12,
+      "from": 12,
+      "to": 37,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 13,
+      "from": 3,
+      "to": 12,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1914",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 14,
+      "from": 6,
+      "to": 12,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1914",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 15,
+      "from": 13,
+      "to": 38,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 16,
+      "from": 1,
+      "to": 13,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1914",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 17,
+      "from": 7,
+      "to": 13,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1914",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 18,
+      "from": 14,
+      "to": 39,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 19,
+      "from": 1,
+      "to": 14,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 20,
+      "from": 0,
+      "to": 14,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1906, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 21,
+      "from": 15,
+      "to": 40,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 22,
+      "from": 2,
+      "to": 15,
+      "label": "was R17 of",
+      "title": "was R17 of\nstart_time=1906, end_time=1908",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 23,
+      "from": 4,
+      "to": 15,
+      "label": "was R17 of",
+      "title": "was R17 of\nstart_time=1906, end_time=1908",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 24,
+      "from": 16,
+      "to": 41,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 25,
+      "from": 0,
+      "to": 16,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1907, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 26,
+      "from": 1,
+      "to": 16,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1907, end_time=1910",
+      "arrows": "to",
+      "color": {
+        "color": "#18805a"
+      },
+      "width": 3,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 27,
+      "from": 17,
+      "to": 42,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 28,
+      "from": 1,
+      "to": 17,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 29,
+      "from": 2,
+      "to": 17,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 30,
+      "from": 18,
+      "to": 43,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 31,
+      "from": 3,
+      "to": 18,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1919",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 32,
+      "from": 4,
+      "to": 18,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1919",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 33,
+      "from": 19,
+      "to": 44,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 34,
+      "from": 5,
+      "to": 19,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1918",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 35,
+      "from": 3,
+      "to": 19,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1910, end_time=1918",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 36,
+      "from": 20,
+      "to": 45,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 37,
+      "from": 3,
+      "to": 20,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1911, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 38,
+      "from": 5,
+      "to": 20,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1911, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 39,
+      "from": 21,
+      "to": 46,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 40,
+      "from": 1,
+      "to": 21,
+      "label": "was R17 of",
+      "title": "was R17 of\nstart_time=1911, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 41,
+      "from": 0,
+      "to": 21,
+      "label": "was R17 of",
+      "title": "was R17 of\nstart_time=1911, end_time=1913",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 42,
+      "from": 22,
+      "to": 47,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 43,
+      "from": 6,
+      "to": 22,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1914, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 44,
+      "from": 5,
+      "to": 22,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1914, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 45,
+      "from": 23,
+      "to": 48,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 46,
+      "from": 4,
+      "to": 23,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1915, end_time=1917",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 47,
+      "from": 7,
+      "to": 23,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1915, end_time=1917",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 48,
+      "from": 24,
+      "to": 49,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 49,
+      "from": 2,
+      "to": 24,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1916, end_time=1923",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 50,
+      "from": 0,
+      "to": 24,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1916, end_time=1923",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 51,
+      "from": 25,
+      "to": 50,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 52,
+      "from": 3,
+      "to": 25,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1916, end_time=1921",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 53,
+      "from": 1,
+      "to": 25,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1916, end_time=1921",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 54,
+      "from": 26,
+      "to": 51,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 55,
+      "from": 4,
+      "to": 26,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1917, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 56,
+      "from": 2,
+      "to": 26,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1917, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 57,
+      "from": 27,
+      "to": 52,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 58,
+      "from": 0,
+      "to": 27,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1918, end_time=1920",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 59,
+      "from": 7,
+      "to": 27,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1918, end_time=1920",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 60,
+      "from": 28,
+      "to": 53,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 61,
+      "from": 0,
+      "to": 28,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1920, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 62,
+      "from": 3,
+      "to": 28,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1920, end_time=1924",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 63,
+      "from": 29,
+      "to": 54,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 64,
+      "from": 2,
+      "to": 29,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1922, end_time=1930",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 65,
+      "from": 7,
+      "to": 29,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1922, end_time=1930",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 66,
+      "from": 30,
+      "to": 55,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 67,
+      "from": 2,
+      "to": 30,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1924, end_time=1934",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 68,
+      "from": 4,
+      "to": 30,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1924, end_time=1934",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 69,
+      "from": 31,
+      "to": 56,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 70,
+      "from": 1,
+      "to": 31,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1925, end_time=1934",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 71,
+      "from": 5,
+      "to": 31,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1925, end_time=1934",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 72,
+      "from": 32,
+      "to": 57,
+      "label": "contains_fact",
+      "title": "contains_fact\n",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 73,
+      "from": 1,
+      "to": 32,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1928, end_time=1932",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    },
+    {
+      "id": 74,
+      "from": 0,
+      "to": 32,
+      "label": "was the R17 of",
+      "title": "was the R17 of\nstart_time=1928, end_time=1932",
+      "arrows": "to",
+      "color": {
+        "color": "#9aa7b8"
+      },
+      "width": 1,
+      "smooth": {
+        "type": "dynamic"
+      }
+    }
+  ]
+};
+    const nodes = new vis.DataSet(graphData.nodes);
+    const edges = new vis.DataSet(graphData.edges);
+    const container = document.getElementById("network");
+    const options = {
+      layout: { improvedLayout: true },
+      physics: {
+        enabled: true,
+        solver: "forceAtlas2Based",
+        forceAtlas2Based: {
+          gravitationalConstant: -95,
+          centralGravity: 0.018,
+          springLength: 150,
+          springConstant: 0.08,
+          damping: 0.48
+        },
+        stabilization: { iterations: 900 }
+      },
+      groups: {
+        entity: {
+          color: { background: "#eef6ff", border: "#2f6fbb", highlight: { background: "#dceeff", border: "#174d8f" } },
+          borderWidth: 2,
+          shape: "dot"
+        },
+        fact: {
+          color: { background: "#f8fafc", border: "#7b8794", highlight: { background: "#eef4fb", border: "#4b5563" } },
+          shape: "box",
+          margin: 10
+        },
+        verbatim: {
+          color: { background: "#f1f3f6", border: "#b7c0cb", highlight: { background: "#e6ebf1", border: "#7b8794" } },
+          shape: "box",
+          margin: 8,
+          font: { size: 10 }
+        },
+        overlap: {
+          color: { background: "#effaf5", border: "#18805a", highlight: { background: "#dff5ea", border: "#0d6b47" } },
+          shape: "box",
+          borderWidth: 3,
+          margin: 12
+        }
+      },
+      edges: {
+        font: { size: 9, align: "middle", color: "#4f5d6f", strokeWidth: 4, strokeColor: "#ffffff" },
+        arrows: { to: { enabled: true, scaleFactor: 0.65 } },
+        selectionWidth: 3
+      },
+      interaction: { hover: true, multiselect: true, navigationButtons: true, keyboard: true }
+    };
+    const network = new vis.Network(container, { nodes, edges }, options);
+    let physicsEnabled = true;
+
+    function showSelection(params) {
+      const panel = document.getElementById("selection");
+      if (params.nodes.length) {
+        const node = nodes.get(params.nodes[0]);
+        panel.textContent = JSON.stringify({
+          id: node.id,
+          group: node.group,
+          name: node.name,
+          content: node.content
+        }, null, 2);
+      } else if (params.edges.length) {
+        const edge = edges.get(params.edges[0]);
+        panel.textContent = JSON.stringify(edge, null, 2);
+      } else {
+        panel.textContent = "Click a node or edge to inspect it.";
+      }
+    }
+
+    network.on("click", showSelection);
+    document.getElementById("fit").onclick = () => network.fit({ animation: true });
+    document.getElementById("togglePhysics").onclick = () => {
+      physicsEnabled = !physicsEnabled;
+      network.setOptions({ physics: { enabled: physicsEnabled } });
+    };
+    document.getElementById("focusOverlap").onclick = () => {
+      const overlapIds = graphData.nodes.filter(n => n.group === "overlap").map(n => n.id);
+      const connected = new Set(overlapIds);
+      overlapIds.forEach(id => network.getConnectedNodes(id).forEach(n => connected.add(n)));
+      network.selectNodes([...connected]);
+      network.fit({ nodes: [...connected], animation: true });
+    };
+    document.getElementById("search").addEventListener("input", event => {
+      const q = event.target.value.trim().toLowerCase();
+      if (!q) {
+        network.unselectAll();
+        return;
+      }
+      const matches = graphData.nodes
+        .filter(n => `${n.label} ${n.content} ${n.name}`.toLowerCase().includes(q))
+        .map(n => n.id);
+      network.selectNodes(matches);
+      if (matches.length) network.fit({ nodes: matches, animation: true });
+    });
+  </script>
+</body>
+</html>

@@ -32,6 +32,16 @@ Final answer:
 (2013-01-01, 2015-01-01)
 ```
 
+## Interactive Experiences
+
+Open the row 3 temporal graph visualization:
+
+```text
+docs/artifacts/visualizations/row3_temporal_graph_vis.html
+```
+
+It shows the entity, temporal fact, verbatim source, and overlap-evidence nodes used by the recursive RLM branch/aggregate trace.
+
 ## Trace Visualization
 
 Read the pedagogical blog post:
